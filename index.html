@@ -2566,10 +2566,9 @@
     // a mesma pessoa aparece na solenidade e no baile: mãe e nascimento valem para as duas linhas
     function cvSincroniza(lista, item, campo) {
       if (lista !== 'sol' && lista !== 'bai') return;
-      const outra = lista === 'sol' ? 'bai' : 'sol', ch = cvChaveItem(item);
-      if (!ch) return;
+      const outra = lista === 'sol' ? 'bai' : 'sol';
       CV[outra].forEach(o => {
-        if (o === item || cvChaveItem(o) !== ch) return;
+        if (o === item || !cvMesmoCpf(o, item)) return;
         o[campo] = item[campo];
         const el = document.getElementById('cv-' + outra + '-' + o.k + '-' + campo);
         if (el && el !== document.activeElement) { el.value = o[campo] || ''; cvMarcaFalta(o, outra); }
@@ -2636,10 +2635,19 @@
     // convites vendidos que saem dos 4 do formando (comissão e policiais federais não contam)
     function cvVendidosConta() { return (CV.ven || []).filter(b => !b.comissao).reduce((n, b) => n + b.itens.filter(x => !x.pf).length, 0); }
     function cvChaveItem(it) { const d = String(it.cpf || '').replace(/\D/g, ''); return it.id || (d.length === 11 ? d : ''); }
+    // mesma pessoa: mesmo id/CPF, ou um já salvo (CPF mascarado) e o outro digitado de novo com o CPF completo
+    function cvMesmoCpf(a, b) {
+      const ka = cvChaveItem(a), kb = cvChaveItem(b);
+      if (!ka || !kb) return false;
+      if (ka === kb) return true;
+      const meio = m => String(m || '').replace(/\D/g, ''), dig = it => String(it.cpf || '').replace(/\D/g, '');
+      if (a.id && !b.id) return meio(a.masc).length === 6 && meio(a.masc) === dig(b).slice(3, 9);
+      if (b.id && !a.id) return meio(b.masc).length === 6 && meio(b.masc) === dig(a).slice(3, 9);
+      return false;
+    }
     function cvGemeo(lista, item) {
       if (lista !== 'sol' && lista !== 'bai') return null;
-      const ch = cvChaveItem(item); if (!ch) return null;
-      return CV[lista === 'sol' ? 'bai' : 'sol'].find(o => o !== item && cvChaveItem(o) === ch) || null;
+      return CV[lista === 'sol' ? 'bai' : 'sol'].find(o => o !== item && cvMesmoCpf(o, item)) || null;
     }
     function cvConta(lista) { return lista === 'sol' ? CV.sol.filter(x => !x.pf).length : CV[lista].length; }
     function cvLinha(lista, item) {
