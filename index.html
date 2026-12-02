@@ -392,6 +392,10 @@
     .cv-linha .cv-c-nasc { grid-column: 2; }
     .cv-linha input.cv-falta { border-color: #d98a8a; background: rgba(217, 138, 138, 0.08); }
     .cv-falta-aviso { margin: 0 0 12px; }
+    .cv-rot { display: block; margin: 2px 0 5px; font-size: 13px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; color: var(--pf-gold-bright, #e5c866); line-height: 1.25; }
+    .cv-alerta-dados { margin: 0 0 14px; padding: 14px 16px; border: 2px solid var(--pf-gold-bright, #e5c866); border-radius: 10px; background: rgba(229, 200, 102, 0.1); }
+    .cv-alerta-dados strong { display: block; font-size: 17px; line-height: 1.3; color: var(--pf-gold-bright, #e5c866); text-transform: uppercase; letter-spacing: 0.02em; }
+    .cv-alerta-dados p { margin: 6px 0 0; font-size: 14px; }
     .cv-linha .cv-gemeo { grid-column: 1 / -1; margin-top: -2px; }
     .cv-linha .cv-c-pf { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--pf-text-dim, #8e9bb0); }
     .cv-linha .cv-c-pf input { min-height: 0; width: 18px; height: 18px; margin: 0; padding: 0; flex: none; }
@@ -1432,6 +1436,10 @@
           </div>
         </div>
 
+        <div class="cv-alerta-dados">
+          <strong>Data de nascimento e nome da mãe são do CONVIDADO</strong>
+          <p>Em cada convidado, informe a data de nascimento dele (não a da mãe) e o nome completo da mãe dele. Exemplo: convidada Maria, nascida em 10/05/1970, filha de Joana Silva.</p>
+        </div>
         <div id="conv-falta" class="aviso-caixa cv-falta-aviso" role="status" hidden></div>
         <div class="card">
           <div id="conv-legado" class="aviso-caixa" role="status" hidden></div>
@@ -2588,15 +2596,21 @@
     // campos de mãe e nascimento de uma linha (convidado próprio ou de convite vendido)
     function cvCamposMaeNasc(row, pref, it, aoMudar, mk) {
       const mae = document.createElement('input');
-      mae.type = 'text'; mae.setAttribute('list', 'cv-maes'); mae.id = pref + '-mae'; mae.maxLength = 120; mae.placeholder = 'Nome completo da mãe'; mae.autocomplete = 'off'; mae.value = it.mae || '';
+      mae.type = 'text'; mae.setAttribute('list', 'cv-maes'); mae.id = pref + '-mae'; mae.maxLength = 120; mae.placeholder = 'Nome completo da mãe do convidado'; mae.autocomplete = 'off'; mae.value = it.mae || '';
       const nasc = document.createElement('input');
-      nasc.type = 'text'; nasc.id = pref + '-nasc'; nasc.inputMode = 'numeric'; nasc.autocomplete = 'off'; nasc.placeholder = 'Nasc. dd/mm/aaaa'; nasc.maxLength = 10; nasc.value = it.nasc || '';
+      nasc.type = 'text'; nasc.id = pref + '-nasc'; nasc.inputMode = 'numeric'; nasc.autocomplete = 'off'; nasc.placeholder = 'dd/mm/aaaa'; nasc.maxLength = 10; nasc.value = it.nasc || '';
       const marca = () => { if (!it.id) return; mae.classList.toggle('cv-falta', !maeOk(it.mae)); nasc.classList.toggle('cv-falta', !nascIso(it.nasc)); };
       mae.addEventListener('input', () => { it.mae = mae.value; aoMudar('mae'); marca(); });
       nasc.addEventListener('input', () => { nasc.value = nascMascara(nasc.value); it.nasc = nasc.value; aoMudar('nasc'); marca(); });
       marca();
-      row.appendChild(mk('cv-c-mae', mae.id, 'Nome completo da mãe', mae));
-      row.appendChild(mk('cv-c-nasc', nasc.id, 'Data de nascimento (dd/mm/aaaa)', nasc));
+      // rótulo visível e em destaque: a data e a mãe são do CONVIDADO
+      const rot = (cls, el, txt) => {
+        const w = document.createElement('div'); w.className = cls;
+        const l = document.createElement('label'); l.htmlFor = el.id; l.className = 'cv-rot'; l.textContent = txt;
+        w.appendChild(l); w.appendChild(el); return w;
+      };
+      row.appendChild(rot('cv-c-mae', mae, 'Nome da mãe do convidado'));
+      row.appendChild(rot('cv-c-nasc', nasc, 'Data de nascimento do convidado'));
     }
     function cvAtualizaMaes() {
       let dl = document.getElementById('cv-maes');
