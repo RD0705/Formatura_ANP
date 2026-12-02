@@ -387,7 +387,11 @@
     .tab-btn.active:focus-visible { outline-color: var(--pf-black); outline-offset: -5px; }
     #view-convidados [hidden] { display: none !important; }
     .cv-linha { display: grid; grid-template-columns: minmax(0, 1fr) 170px auto; gap: 8px; align-items: center; padding: 6px 0; }
-    .cv-linha.cv-cri { grid-template-columns: minmax(0, 1fr) 76px 170px auto; }
+    .cv-linha.cv-cri { grid-template-columns: minmax(0, 1fr) 170px auto; }
+    .cv-linha .cv-c-mae { grid-column: 1; }
+    .cv-linha .cv-c-nasc { grid-column: 2; }
+    .cv-linha input.cv-falta { border-color: #d98a8a; background: rgba(217, 138, 138, 0.08); }
+    .cv-falta-aviso { margin: 0 0 12px; }
     .cv-linha .cv-c-pf { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--pf-text-dim, #8e9bb0); }
     .cv-linha .cv-c-pf input { min-height: 0; width: 18px; height: 18px; margin: 0; padding: 0; flex: none; }
     .cv-linha .cv-c-pf label { cursor: pointer; }
@@ -407,9 +411,9 @@
     .cv-dados .hint-small { grid-column: 1 / -1; margin: 0; }
     @media (max-width: 600px) {
       .cv-linha, .cv-linha.cv-cri { grid-template-columns: minmax(0, 1fr) auto; }
+      .cv-linha .cv-c-mae { grid-column: 1 / -1; }
+      .cv-linha .cv-c-nasc { grid-column: 1; }
       .cv-linha .cv-c-nome { grid-column: 1 / -1; }
-      .cv-linha.cv-cri .cv-c-idade { grid-column: 1; width: 76px; }
-      .cv-linha.cv-cri { grid-template-columns: 76px minmax(0, 1fr) auto; }
       .cv-linha.cv-cri .cv-c-nome { grid-column: 1 / -1; }
       .cv-linha { padding: 8px 0; border-top: 1px solid var(--pf-border); }
       .cv-linha:first-child { border-top: 0; }
@@ -1427,6 +1431,7 @@
           </div>
         </div>
 
+        <div id="conv-falta" class="aviso-caixa cv-falta-aviso" role="status" hidden></div>
         <div class="card">
           <div id="conv-legado" class="aviso-caixa" role="status" hidden></div>
           <div class="cv-topo"><h3>Solenidade</h3><span class="cv-contagem" id="conv-sol-cont"></span></div>
@@ -1480,7 +1485,7 @@
 
         <div class="card">
           <h3>Crianças</h3>
-          <p class="hint"><strong>Crianças até 12 anos não pagam.</strong> Informe nome, idade e CPF. A partir de 13 anos, cadastre como convidado comum.</p>
+          <p class="hint"><strong>Crianças até 12 anos não pagam.</strong> Informe nome, CPF, nome da mãe e data de nascimento. A partir de 13 anos, cadastre como convidado comum.</p>
           <div id="conv-lista-cri"></div>
           <button type="button" id="btn-conv-add-cri" class="btn btn-secondary cv-add">Adicionar criança</button>
         </div>
@@ -1492,7 +1497,7 @@
             <textarea id="conv-detalhe" rows="2" maxlength="500" placeholder="Ex: Minha mãe é cadeirante e precisa de acesso sem escadas"></textarea>
           </div>
           <hr class="cv-div">
-          <label class="cv-check"><input type="checkbox" id="conv-aceite"> <span>Os convidados autorizaram o uso do nome e do CPF pela comissão, apenas para controle de acesso e organização do evento.</span></label>
+          <label class="cv-check"><input type="checkbox" id="conv-aceite"> <span>Os convidados autorizaram o uso do nome, do CPF, do nome da mãe e da data de nascimento pela comissão, apenas para controle de acesso e organização do evento, com envio à ANP.</span></label>
           <button type="button" id="btn-conv-salvar" class="btn btn-primary mt-12" style="width: 100%;">Salvar convidados</button>
           <p class="hint-small mt-12">O CPF salvo aparece parcialmente oculto. Para corrigir, remova o convidado e cadastre de novo.</p>
         </div>
@@ -2481,6 +2486,8 @@
       cpf_repetido: 'O mesmo CPF aparece mais de uma vez.',
       idade_invalida: 'Informe a idade da criança.',
       crianca_maior: 'Crianças só até 12 anos. Cadastre como convidado comum.',
+      mae_invalida: 'Informe o nome completo da mãe do convidado.',
+      nascimento_invalido: 'Data de nascimento inválida. Use dia/mês/ano, por exemplo 25/08/1970.',
       sem_evento: 'Marque solenidade ou baile para o convidado.',
       limite_solenidade: 'Passou dos seus 4 convites da solenidade: seus convidados mais os convites que você vendeu somam mais de 4.',
       turma_obrigatoria: 'Selecione e salve a sua turma antes de salvar os convidados.',
@@ -2526,6 +2533,51 @@
       }
       return true;
     }
+    // data de nascimento digitada como dd/mm/aaaa; vai ao banco como aaaa-mm-dd
+    function nascMascara(v) {
+      const d = String(v || '').replace(/\D/g, '').slice(0, 8);
+      return d.replace(/^(\d{2})(\d)/, '$1/$2').replace(/^(\d{2})\/(\d{2})(\d)/, '$1/$2/$3');
+    }
+    function nascIso(v) {
+      const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(v || '').trim());
+      if (!m) return null;
+      const dia = +m[1], mes = +m[2], ano = +m[3];
+      const dt = new Date(Date.UTC(ano, mes - 1, dia));
+      if (dt.getUTCFullYear() !== ano || dt.getUTCMonth() !== mes - 1 || dt.getUTCDate() !== dia) return null;
+      if (ano < 1900 || dt.getTime() > Date.now()) return null;
+      return m[3] + '-' + m[2] + '-' + m[1];
+    }
+    function nascBr(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+    function idadeDe(iso) {
+      const [a, m, d] = iso.split('-').map(Number), h = new Date();
+      let i = h.getFullYear() - a; if (h.getMonth() + 1 < m || (h.getMonth() + 1 === m && h.getDate() < d)) i -= 1; return i;
+    }
+    function maeOk(v) { const t = String(v || '').trim().replace(/\s+/g, ' '); return t.length >= 5 && t.indexOf(' ') > 0; }
+    function cvFalta(it) { return !maeOk(it.mae) || !nascIso(it.nasc); }
+    // a mesma pessoa aparece na solenidade e no baile: mãe e nascimento valem para as duas linhas
+    function cvSincroniza(lista, item, campo) {
+      if (lista !== 'sol' && lista !== 'bai') return;
+      const outra = lista === 'sol' ? 'bai' : 'sol', ch = cvChaveItem(item);
+      if (ch) CV[outra].forEach(o => { if (cvChaveItem(o) === ch) o[campo] = item[campo]; });
+    }
+    // campos de mãe e nascimento de uma linha (convidado próprio ou de convite vendido)
+    function cvCamposMaeNasc(row, pref, it, aoMudar, mk) {
+      const mae = document.createElement('input');
+      mae.type = 'text'; mae.id = pref + '-mae'; mae.maxLength = 120; mae.placeholder = 'Nome completo da mãe'; mae.autocomplete = 'off'; mae.value = it.mae || '';
+      const nasc = document.createElement('input');
+      nasc.type = 'text'; nasc.id = pref + '-nasc'; nasc.inputMode = 'numeric'; nasc.autocomplete = 'off'; nasc.placeholder = 'Nasc. dd/mm/aaaa'; nasc.maxLength = 10; nasc.value = it.nasc || '';
+      const marca = () => { if (!it.id) return; mae.classList.toggle('cv-falta', !maeOk(it.mae)); nasc.classList.toggle('cv-falta', !nascIso(it.nasc)); };
+      mae.addEventListener('input', () => { it.mae = mae.value; aoMudar('mae'); marca(); });
+      nasc.addEventListener('input', () => { nasc.value = nascMascara(nasc.value); it.nasc = nasc.value; aoMudar('nasc'); marca(); });
+      marca();
+      row.appendChild(mk('cv-c-mae', mae.id, 'Nome completo da mãe', mae));
+      row.appendChild(mk('cv-c-nasc', nasc.id, 'Data de nascimento (dd/mm/aaaa)', nasc));
+    }
+    function cvAtualizaFalta() {
+      const todos = [].concat(CV.sol, CV.bai.filter(b => !CV.sol.some(x => cvChaveItem(x) && cvChaveItem(x) === cvChaveItem(b))), CV.cri, ...(CV.ven || []).map(b => b.itens));
+      const n = todos.filter(it => it.id && cvFalta(it)).length;
+      cvAviso('conv-falta', n ? 'A ANP pediu o nome da mãe e a data de nascimento de cada convidado. Falta completar ' + n + (n === 1 ? ' convidado' : ' convidados') + ' (campos em vermelho). Preencha e clique em "Salvar convidados".' : '', 'erro');
+    }
     function cvLimite(lista) {
       if (!CV.aluno) return 0;
       if (lista === 'sol') return CV.aluno.solenidade ? Math.max(0, 4 - cvVendidosConta()) : 0;
@@ -2551,13 +2603,6 @@
       nome.type = 'text'; nome.id = pref + '-nome'; nome.maxLength = 80; nome.placeholder = lista === 'cri' ? 'Nome da criança' : 'Nome completo'; nome.value = item.nome || ''; nome.autocomplete = 'off';
       nome.addEventListener('input', () => { item.nome = nome.value; });
       row.appendChild(mk('cv-c-nome', nome.id, lista === 'cri' ? 'Nome da criança' : 'Nome completo', nome));
-      if (lista === 'cri') {
-        const idade = document.createElement('input');
-        idade.type = 'number'; idade.placeholder = 'Idade'; idade.id = pref + '-idade'; idade.min = 0; idade.max = 12; idade.inputMode = 'numeric';
-        idade.value = item.idade === null || item.idade === undefined ? '' : item.idade;
-        idade.addEventListener('input', () => { item.idade = idade.value; });
-        row.appendChild(mk('cv-c-idade', idade.id, 'Idade', idade));
-      }
       const cpf = document.createElement('input');
       cpf.type = 'text'; cpf.id = pref + '-cpf'; cpf.inputMode = 'numeric'; cpf.autocomplete = 'off'; cpf.placeholder = '000.000.000-00';
       if (item.id) { cpf.value = item.masc; cpf.readOnly = true; cpf.setAttribute('aria-readonly', 'true'); }
@@ -2571,6 +2616,7 @@
       rm.setAttribute('aria-label', 'Remover ' + (item.nome || 'convidado ' + (i + 1)));
       rm.addEventListener('click', () => { CV[lista].splice(CV[lista].indexOf(item), 1); cvDesenhar(); });
       row.appendChild(rm);
+      cvCamposMaeNasc(row, pref, item, campo => { cvSincroniza(lista, item, campo); cvAtualizaFalta(); }, mk);
       if (lista !== 'cri') {
         const pfw = document.createElement('div'); pfw.className = 'cv-c-pf';
         const pf = document.createElement('input');
@@ -2633,6 +2679,7 @@
       cvDesenharVendidos();
       bh.textContent = 'Cadastre quantos convidados quiser: os convites do baile são vendidos à parte.';
       document.getElementById('btn-conv-copiar').disabled = !CV.sol.length || CV.bai.length >= cvLimite('bai');
+      cvAtualizaFalta();
     }
 
     function cvDesenharVendidos() {
@@ -2678,6 +2725,7 @@
           rm.setAttribute('aria-label', 'Remover ' + (it.nome || 'convidado'));
           rm.addEventListener('click', () => { b.itens.splice(b.itens.indexOf(it), 1); cvDesenhar(); });
           row.appendChild(rm);
+          cvCamposMaeNasc(row, pref, it, () => cvAtualizaFalta(), mk);
           const pfw = document.createElement('div'); pfw.className = 'cv-c-pf';
           const pf = document.createElement('input'); pf.type = 'checkbox'; pf.id = pref + '-pf'; pf.checked = !!it.pf;
           pf.addEventListener('change', () => { it.pf = pf.checked; cvDesenhar(); });
@@ -2704,12 +2752,14 @@
         const d = document.createElement('div'); d.className = 'cv-rec';
         d.textContent = x.nome + ' · CPF ' + x.cpf_mascarado + (x.pf ? ' · policial federal' : '');
         const sm = document.createElement('small'); sm.textContent = 'Registrado por ' + (x.comissao ? 'Comissão, ' : '') + (x.responsavel || '') + ' (camiseta ' + x.responsavel_camiseta + ')';
-        d.appendChild(sm); rbox.appendChild(d);
+        d.appendChild(sm);
+        if (x.completo === false) { const f = document.createElement('small'); f.className = 'cv-acima'; f.textContent = 'Falta o nome da mãe e a data de nascimento: peça a quem vendeu para completar na aba dele.'; d.appendChild(f); }
+        rbox.appendChild(d);
       });
     }
     function cvNovoVend(bloco, dados) {
       CV.seq += 1;
-      const it = Object.assign({ k: CV.seq, id: null, nome: '', cpf: '', masc: '', pf: false }, dados || {});
+      const it = Object.assign({ k: CV.seq, id: null, nome: '', cpf: '', masc: '', pf: false, mae: '', nasc: '' }, dados || {});
       bloco.itens.push(it);
       return it;
     }
@@ -2741,7 +2791,7 @@
 
     function cvNovo(lista, dados) {
       CV.seq += 1;
-      const it = Object.assign({ k: CV.seq, id: null, nome: '', cpf: '', masc: '', idade: '', pf: false }, dados || {});
+      const it = Object.assign({ k: CV.seq, id: null, nome: '', cpf: '', masc: '', idade: '', pf: false, mae: '', nasc: '' }, dados || {});
       CV[lista].push(it);
       return it;
     }
@@ -2762,8 +2812,9 @@
         document.getElementById('conv-nome').value = r.aluno.nome; CV.sol = []; CV.bai = []; CV.cri = [];
         const mapa = {};
         (r.convidados || []).forEach(c => {
-          if (c.tipo === 'crianca') { cvNovo('cri', { id: c.id, nome: c.nome, masc: c.cpf_mascarado, idade: c.idade }); return; }
-          const base = { id: c.id, nome: c.nome, masc: c.cpf_mascarado, pf: !!c.pf };
+          const mn = { mae: c.nome_mae || '', nasc: nascBr(c.nascimento) };
+          if (c.tipo === 'crianca') { cvNovo('cri', Object.assign({ id: c.id, nome: c.nome, masc: c.cpf_mascarado, idade: c.idade }, mn)); return; }
+          const base = Object.assign({ id: c.id, nome: c.nome, masc: c.cpf_mascarado, pf: !!c.pf }, mn);
           if (c.solenidade) cvNovo('sol', base);
           if (c.baile) cvNovo('bai', base);
         });
@@ -2772,7 +2823,7 @@
         document.getElementById('conv-especial-box').hidden = !document.getElementById('conv-especial').checked;
         CV.ven = (r.vendidos || []).map(v => {
           const b = { comprador: v.comprador, nome: v.comprador_nome, turma: v.comprador_turma, comissao: !!v.comissao, itens: [] };
-          (v.convidados || []).forEach(c => cvNovoVend(b, { id: c.id, nome: c.nome, masc: c.cpf_mascarado, pf: !!c.pf, transferido: !!c.transferido }));
+          (v.convidados || []).forEach(c => cvNovoVend(b, { id: c.id, nome: c.nome, masc: c.cpf_mascarado, pf: !!c.pf, transferido: !!c.transferido, mae: c.nome_mae || '', nasc: nascBr(c.nascimento) }));
           return b;
         });
         CV.rec = r.recebidos || [];
@@ -2823,9 +2874,11 @@
           if (!it.id && !it.nome.trim() && !digitos) return;
           if (it.nome.trim().length < 2) { erro = [pref + '-nome', 'Informe o nome do convidado.']; return; }
           if (!it.id && !cpfValido(digitos)) { erro = [pref + '-cpf', 'CPF inválido. Confira os números.']; return; }
+          if (!maeOk(it.mae)) { erro = [pref + '-mae', ERROS_CV.mae_invalida]; return; }
+          if (!nascIso(it.nasc)) { erro = [pref + '-nasc', ERROS_CV.nascimento_invalido]; return; }
           const chave = it.id || digitos;
           if (!porChave[chave]) {
-            porChave[chave] = { id: it.id || undefined, tipo: 'adulto', nome: it.nome.trim(), cpf: it.id ? undefined : digitos, solenidade: false, baile: false, pf: false };
+            porChave[chave] = { id: it.id || undefined, tipo: 'adulto', nome: it.nome.trim(), cpf: it.id ? undefined : digitos, solenidade: false, baile: false, pf: false, nome_mae: it.mae.trim().replace(/\s+/g, ' '), nascimento: nascIso(it.nasc) };
             ordem.push(chave);
           } else if (porChave[chave][flag]) { erro = [pref + '-cpf', 'Este convidado já está nesta lista.']; return; }
           porChave[chave][flag] = true;
@@ -2841,16 +2894,17 @@
         if (erro) return;
         const pref = 'cv-cri-' + it.k;
         const digitos = String(it.cpf || '').replace(/\D/g, '');
-        if (!it.id && !it.nome.trim() && !digitos && it.idade === '') return;
+        if (!it.id && !it.nome.trim() && !digitos && !String(it.mae || '').trim() && !String(it.nasc || '').trim()) return;
         if (it.nome.trim().length < 2) { erro = [pref + '-nome', 'Informe o nome da criança.']; return; }
-        const idade = parseInt(it.idade, 10);
-        if (isNaN(idade) || idade < 0) { erro = [pref + '-idade', 'Informe a idade da criança.']; return; }
-        if (idade > 12) { erro = [pref + '-idade', 'Crianças só até 12 anos. Cadastre como convidado comum.']; return; }
         if (!it.id && !cpfValido(digitos)) { erro = [pref + '-cpf', 'CPF inválido. Confira os números.']; return; }
+        if (!maeOk(it.mae)) { erro = [pref + '-mae', ERROS_CV.mae_invalida]; return; }
+        const nIso = nascIso(it.nasc);
+        if (!nIso) { erro = [pref + '-nasc', ERROS_CV.nascimento_invalido]; return; }
+        if (idadeDe(nIso) > 12) { erro = [pref + '-nasc', 'Crianças só até 12 anos. Cadastre como convidado comum.']; return; }
         const chave = it.id || digitos;
         if (cpfsCri[chave] || porChave[chave]) { erro = [pref + '-cpf', 'O mesmo CPF aparece mais de uma vez.']; return; }
         cpfsCri[chave] = true;
-        lista.push({ id: it.id || undefined, tipo: 'crianca', nome: it.nome.trim(), cpf: it.id ? undefined : digitos, idade: idade });
+        lista.push({ id: it.id || undefined, tipo: 'crianca', nome: it.nome.trim(), cpf: it.id ? undefined : digitos, nome_mae: it.mae.trim().replace(/\s+/g, ' '), nascimento: nIso });
       });
       if (erro) { erroCampo(erro[0], erro[1]); return; }
       if (!CV.aluno.turma) { erroCampo('conv-turma', ERROS_CV.turma_obrigatoria); return; }
@@ -2867,10 +2921,12 @@
           if (!it.id && !String(it.nome || '').trim() && !digitos) return;
           if (String(it.nome || '').trim().length < 2) { erro = [pref + '-nome', 'Informe o nome do convidado.']; return; }
           if (!it.id && !cpfValido(digitos)) { erro = [pref + '-cpf', 'CPF inválido. Confira os números.']; return; }
+          if (!maeOk(it.mae)) { erro = [pref + '-mae', ERROS_CV.mae_invalida]; return; }
+          if (!nascIso(it.nasc)) { erro = [pref + '-nasc', ERROS_CV.nascimento_invalido]; return; }
           if (!it.id && porChave[digitos] && porChave[digitos].solenidade) { erro = [pref + '-cpf', ERROS_CV.cpf_repetido_solenidade]; return; }
           if (!it.id && cpfsVend[digitos]) { erro = [pref + '-cpf', 'Este CPF já está em outro convite vendido.']; return; }
           if (!it.id) cpfsVend[digitos] = true;
-          conv.push({ id: it.id || undefined, nome: String(it.nome).trim(), cpf: it.id ? undefined : digitos, pf: !!it.pf });
+          conv.push({ id: it.id || undefined, nome: String(it.nome).trim(), cpf: it.id ? undefined : digitos, pf: !!it.pf, nome_mae: String(it.mae).trim().replace(/\s+/g, ' '), nascimento: nascIso(it.nasc) });
         });
         vendidos.push({ comprador: b.comprador, comissao: !!b.comissao, convidados: conv });
       });
@@ -2889,8 +2945,8 @@
       const btn = document.getElementById('btn-conv-salvar');
       btn.disabled = true; btn.textContent = 'Salvando...';
       try {
-        const r = await supabaseRequest('POST', 'rpc/salvar_convidados_v3', { p_matricula: CV.cam, p_cpf: CV.cpf, p_nome: CV.nome, p_lista: lista, p_vendidos: vendidos, p_codigo: codigo, p_especial: especial, p_detalhe: especial ? detalhe : '', p_aceite: true });
-        if (r.erro) { showToast((ERROS_CV[r.erro] || 'Não foi possível salvar.') + (r.comprador ? ' (comprador ' + r.comprador + ')' : ''), 'error'); return; }
+        const r = await supabaseRequest('POST', 'rpc/salvar_convidados_v4', { p_matricula: CV.cam, p_cpf: CV.cpf, p_nome: CV.nome, p_lista: lista, p_vendidos: vendidos, p_codigo: codigo, p_especial: especial, p_detalhe: especial ? detalhe : '', p_aceite: true });
+        if (r.erro) { showToast((ERROS_CV[r.erro] || 'Não foi possível salvar.') + (r.nome ? ' (' + r.nome + ')' : '') + (r.comprador ? ' (comprador ' + r.comprador + ')' : ''), 'error'); return; }
         showToast('Convidados salvos.', 'success');
         await cvBuscar();
         cvAviso('conv-aviso', 'Convidados salvos (' + r.total + (r.vendidos ? ' seus e ' + r.vendidos + ' de convites vendidos' : '') + '). Você pode voltar aqui e alterar quando precisar.', 'ok');
@@ -2914,8 +2970,8 @@
       try {
         const r = await supabaseRequest('POST', 'rpc/exportar_convidados', { p_master: pin });
         if (r.erro) { cvAviso('conv-master-aviso', r.erro === 'bloqueado' ? ERROS_CV.bloqueado : ERROS_CV.pin_invalido, 'erro'); return; }
-        const cab = ['Turma', 'Formando responsável', 'Camiseta', 'Tipo', 'Convidado', 'CPF', 'Idade', 'Solenidade', 'Baile', 'Policial federal', 'Convite', 'Comprador', 'Camiseta do comprador', 'Turma do comprador', 'Cadastro antigo a regularizar', 'Atendimento especial', 'Detalhe'];
-        const linhas = (r.linhas || []).map(l => [l.turma ? normalizarTurma(l.turma) : '', l.aluno, l.camiseta, l.tipo === 'crianca' ? 'Criança' : 'Adulto', l.nome, cpfMascara(l.cpf), l.idade, l.solenidade ? 'Sim' : '', l.baile ? 'Sim' : '', l.policial_federal ? 'Sim' : '', origemCsv(l), l.comprador_nome || '', l.comprador_camiseta || '', l.comprador_turma ? normalizarTurma(l.comprador_turma) : '', l.comprou_convite ? 'Sim' : '', l.atendimento_especial ? 'Sim' : '', l.detalhe]);
+        const cab = ['Turma', 'Formando responsável', 'Camiseta', 'Tipo', 'Convidado', 'CPF', 'Nome da mãe', 'Data de nascimento', 'Idade', 'Solenidade', 'Baile', 'Policial federal', 'Convite', 'Comprador', 'Camiseta do comprador', 'Turma do comprador', 'Cadastro antigo a regularizar', 'Atendimento especial', 'Detalhe'];
+        const linhas = (r.linhas || []).map(l => [l.turma ? normalizarTurma(l.turma) : '', l.aluno, l.camiseta, l.tipo === 'crianca' ? 'Criança' : 'Adulto', l.nome, cpfMascara(l.cpf), l.nome_mae || '', nascBr(l.nascimento), l.idade, l.solenidade ? 'Sim' : '', l.baile ? 'Sim' : '', l.policial_federal ? 'Sim' : '', origemCsv(l), l.comprador_nome || '', l.comprador_camiseta || '', l.comprador_turma ? normalizarTurma(l.comprador_turma) : '', l.comprou_convite ? 'Sim' : '', l.atendimento_especial ? 'Sim' : '', l.detalhe]);
         const csv = '﻿' + [cab].concat(linhas).map(r2 => r2.map(cvCsvCelula).join(';')).join('\r\n');
         const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
         const a = document.createElement('a'); a.href = url; a.download = 'convidados-formatura.csv';
@@ -2969,7 +3025,7 @@
         CV.sol.forEach(s => {
           if (CV.bai.length >= lim) return;
           const ja = CV.bai.some(b => (s.id && b.id === s.id) || (!s.id && s.cpf && b.cpf === s.cpf));
-          if (!ja) cvNovo('bai', { id: s.id, nome: s.nome, cpf: s.cpf, masc: s.masc, pf: !!s.pf });
+          if (!ja) cvNovo('bai', { id: s.id, nome: s.nome, cpf: s.cpf, masc: s.masc, pf: !!s.pf, mae: s.mae, nasc: s.nasc });
         });
         cvDesenhar();
       });
@@ -3999,14 +4055,16 @@
         if (g.esp) info.push('<strong>Atendimento especial:</strong> ' + escXml(g.det || ''));
         const n = g.itens.length;
         const nPf = g.itens.filter(l => l.policial_federal).length;
-        const linhas = g.itens.map(l => '<tr><td>' + escXml(l.nome) + '</td><td>' + escXml(cpfFmt(l.cpf)) + '</td><td>' + (l.tipo === 'crianca' ? 'Criança (' + escXml(String(l.idade)) + ' anos)' : 'Adulto') + '</td><td>' + (l.solenidade ? '<span class="badge-sim">Sim</span>' : '<span class="badge-nao">—</span>') + '</td><td>' + (l.baile ? '<span class="badge-sim">Sim</span>' : '<span class="badge-nao">—</span>') + '</td><td>' + (l.policial_federal ? '<span class="badge-sim">Sim</span>' : '<span class="badge-nao">—</span>') + '</td><td>' + (l.tipo === 'crianca' ? '—' : (l.origem === 'proprio' || !l.origem) ? 'Próprio' : (l.origem === 'comissao' ? 'Comissão → ' : 'Vendido → ') + escXml((l.comprador_nome || '') + ' (camiseta ' + (l.comprador_camiseta || '') + ')')) + '</td></tr>').join('');
+        const falta = '<span class="badge-nao">Falta</span>';
+        const nFalta = g.itens.filter(l => !l.nome_mae || !l.nascimento).length;
+        const linhas = g.itens.map(l => '<tr><td>' + escXml(l.nome) + '</td><td>' + escXml(cpfFmt(l.cpf)) + '</td><td>' + (l.nome_mae ? escXml(l.nome_mae) : falta) + '</td><td>' + (l.nascimento ? escXml(nascBr(l.nascimento)) : falta) + '</td><td>' + (l.tipo === 'crianca' ? 'Criança (' + escXml(String(l.idade)) + ' anos)' : 'Adulto') + '</td><td>' + (l.solenidade ? '<span class="badge-sim">Sim</span>' : '<span class="badge-nao">—</span>') + '</td><td>' + (l.baile ? '<span class="badge-sim">Sim</span>' : '<span class="badge-nao">—</span>') + '</td><td>' + (l.policial_federal ? '<span class="badge-sim">Sim</span>' : '<span class="badge-nao">—</span>') + '</td><td>' + (l.tipo === 'crianca' ? '—' : (l.origem === 'proprio' || !l.origem) ? 'Próprio' : (l.origem === 'comissao' ? 'Comissão → ' : 'Vendido → ') + escXml((l.comprador_nome || '') + ' (camiseta ' + (l.comprador_camiseta || '') + ')')) + '</td></tr>').join('');
         return '<details class="adm-grupo"' + (q ? ' open' : '') + '><summary><span class="adm-seta" aria-hidden="true"></span>' +
           '<span class="adm-g-nome">' + escXml(g.aluno) + '</span><span class="adm-g-meta">Turma ' + escXml(g.turma ? normalizarTurma(g.turma) : '—') + ' · Camiseta ' + escXml(g.camiseta) + '</span>' +
           '<span class="adm-chips"><span class="adm-chip ouro">' + n + (n === 1 ? ' convidado' : ' convidados') + '</span>' +
           (nPf ? '<span class="adm-chip">' + nPf + (nPf === 1 ? ' policial federal' : ' policiais federais') + '</span>' : '') + (g.itens.some(l => l.origem && l.origem !== 'proprio') ? '<span class="adm-chip">Vendeu ' + g.itens.filter(l => l.origem && l.origem !== 'proprio').length + '</span>' : '') + (g.comprou ? '<span class="adm-chip aviso">Cadastro antigo a regularizar</span>' : '') +
-          (g.esp ? '<span class="adm-chip aviso">Atendimento especial</span>' : '') + '</span></summary>' +
+          (g.esp ? '<span class="adm-chip aviso">Atendimento especial</span>' : '') + (nFalta ? '<span class="adm-chip aviso">Falta mãe/nascimento: ' + nFalta + '</span>' : '') + '</span></summary>' +
           '<div class="adm-grupo-corpo">' + (info.length ? '<p class="adm-grupo-info">' + info.join('<br>') + '</p>' : '') +
-          '<div class="adm-rolagem"><table class="admin-table"><thead><tr><th>Convidado</th><th>CPF</th><th>Tipo</th><th>Solenidade</th><th>Baile</th><th>Policial federal</th><th>Convite</th></tr></thead><tbody>' + linhas + '</tbody></table></div></div></details>';
+          '<div class="adm-rolagem"><table class="admin-table"><thead><tr><th>Convidado</th><th>CPF</th><th>Nome da mãe</th><th>Nascimento</th><th>Tipo</th><th>Solenidade</th><th>Baile</th><th>Policial federal</th><th>Convite</th></tr></thead><tbody>' + linhas + '</tbody></table></div></div></details>';
       }).join('');
     }
     let adminTurmaData = [];
@@ -4015,7 +4073,8 @@
       const t = admTurmaSel();
       return adminTurmaData.filter(a => t === 'todas' || (t === 'sem' ? !a.turma : a.turma === t));
     }
-    function admTurmaSituacao(a) { return a.salvou ? (a.legado_comprou ? 'Cadastrou (antigo, a regularizar)' : 'Cadastrou') : 'Pendente'; }
+    function admTurmaSituacao(a) { return !a.salvou ? 'Pendente' : Number(a.faltam || 0) > 0 ? 'Falta mãe/nascimento (' + a.faltam + ')' : a.legado_comprou ? 'Cadastrou (antigo, a regularizar)' : 'Completo'; }
+    function admTurmaFaltaDados(a) { return a.salvou && Number(a.faltam || 0) > 0; }
     function admTurmaNomeSel() { const t = admTurmaSel(); return t === 'todas' ? 'Todas as turmas' : t === 'sem' ? 'Sem turma' : 'Turma ' + t; }
     function renderAdminTurma() {
       const sel = document.getElementById('adm-turma-sel');
@@ -4023,22 +4082,25 @@
         sel.innerHTML = '<option value="todas">Todas as turmas</option>' + TURMAS.map(t => '<option value="' + t + '">Turma ' + t + '</option>').join('') + '<option value="sem">Sem turma</option>';
       }
       const lista = admTurmaFiltra();
-      const feitos = lista.filter(a => a.salvou).length, pend = lista.length - feitos;
+      const feitos = lista.filter(a => a.salvou).length, pend = lista.length - feitos, incomp = lista.filter(admTurmaFaltaDados).length;
       const soma = k => lista.reduce((n, a) => n + Number(a[k] || 0), 0);
       document.getElementById('adm-turma-kpis').innerHTML =
         statCard('Formandos', lista.length, 'var(--pf-gold)') +
         statCard('Já cadastraram', feitos, 'var(--pf-gold-bright)') +
         statCard('Pendentes', pend, '#e5c866') +
+        statCard('Falta mãe/nascimento', incomp, '#e5c866') +
+        statCard('Convidados sem mãe/nascimento', soma('faltam'), '#e5c866') +
         statCard('Ingressos solenidade', soma('sol') + soma('vendidos'), 'var(--pf-gold)') +
         statCard('Ingressos baile', soma('bai'), 'var(--pf-gold)');
       const tb = document.getElementById('adm-turma-tbody');
       if (!lista.length) { tb.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:#8e9bb0">Nenhum formando nesta seleção.</td></tr>'; return; }
-      const ordem = lista.slice().sort((x, y) => (x.salvou - y.salvou) || String(x.nome).localeCompare(String(y.nome), 'pt-BR'));
+      const peso = a => !a.salvou ? 0 : admTurmaFaltaDados(a) ? 1 : 2;
+      const ordem = lista.slice().sort((x, y) => (peso(x) - peso(y)) || String(x.nome).localeCompare(String(y.nome), 'pt-BR'));
       tb.innerHTML = ordem.map(a => {
         const turma = a.turma ? escXml(a.turma) : '<span class="adm-turma-def"><label class="sr-only" for="adm-def-' + escXml(a.camiseta) + '">Turma de ' + escXml(a.nome) + '</label><select class="campo-select" id="adm-def-' + escXml(a.camiseta) + '"><option value="">—</option>' + TURMAS.map(t => '<option>' + t + '</option>').join('') + '</select><button type="button" class="adm-mini" data-def-turma="' + escXml(a.camiseta) + '">Salvar</button></span>';
         const sit = admTurmaSituacao(a);
         return '<tr><td style="font-weight:600">' + escXml(a.nome) + '</td><td>' + escXml(a.camiseta) + '</td><td>' + turma + '</td>' +
-          '<td>' + (a.salvou ? '<span class="badge-sim">' + escXml(sit) + '</span>' : '<span class="badge-nao">Pendente</span>') + '</td>' +
+          '<td>' + (!a.salvou ? '<span class="badge-nao">Pendente</span>' : admTurmaFaltaDados(a) ? '<span class="badge-nao">' + escXml(sit) + '</span>' : '<span class="badge-sim">' + escXml(sit) + '</span>') + '</td>' +
           '<td>' + (Number(a.sol || 0) + Number(a.vendidos || 0)) + '</td><td>' + Number(a.bai || 0) + '</td></tr>';
       }).join('');
     }
@@ -4172,40 +4234,42 @@
       const l1 = [
         [{ v: 'Convidados por turma', s: S.titulo }],
         [{ v: 'Gerado em ' + agora + '. Use as setas do cabeçalho para filtrar pela turma; o total no fim acompanha o filtro.', s: S.sub }],
-        ['Turma', 'Formando', 'Camiseta', 'Situação', 'Ingressos solenidade', 'Ingressos baile'].map(v => ({ v, s: S.cab }))
+        ['Turma', 'Formando', 'Camiseta', 'Situação', 'Ingressos solenidade', 'Ingressos baile', 'Convidados sem mãe/nascimento'].map(v => ({ v, s: S.cab }))
       ];
       ordem.forEach((a, i) => {
         const z = i % 2 === 1, sit = admTurmaSituacao(a);
         l1.push([
           { v: a.turma || 'Sem turma', s: z ? S.txtZebra : S.txt }, { v: a.nome, s: z ? S.txtZebra : S.txt }, { v: String(a.camiseta), s: z ? S.txtZebra : S.txt },
-          { v: sit, s: !a.salvou ? S.pend : a.legado_comprou ? S.aviso : S.ok },
-          { v: Number(a.sol || 0) + Number(a.vendidos || 0), s: z ? S.numZebra : S.num }, { v: Number(a.bai || 0), s: z ? S.numZebra : S.num }
+          { v: sit, s: !a.salvou ? S.pend : admTurmaFaltaDados(a) ? S.aviso : a.legado_comprou ? S.aviso : S.ok },
+          { v: Number(a.sol || 0) + Number(a.vendidos || 0), s: z ? S.numZebra : S.num }, { v: Number(a.bai || 0), s: z ? S.numZebra : S.num },
+          { v: Number(a.faltam || 0), s: z ? S.numZebra : S.num }
         ]);
       });
       const ini = 4, fim = Math.max(ini, l1.length);
       l1.push([{ v: 'Total', s: S.totTxt }, { f: 'SUBTOTAL(103,B' + ini + ':B' + fim + ')&" formandos (conforme o filtro)"', s: S.totTxt }, { v: '', s: S.totTxt },
         { v: '', s: S.totTxt },
-        { f: 'SUBTOTAL(109,E' + ini + ':E' + fim + ')', s: S.totNum }, { f: 'SUBTOTAL(109,F' + ini + ':F' + fim + ')', s: S.totNum }]);
+        { f: 'SUBTOTAL(109,E' + ini + ':E' + fim + ')', s: S.totNum }, { f: 'SUBTOTAL(109,F' + ini + ':F' + fim + ')', s: S.totNum }, { f: 'SUBTOTAL(109,G' + ini + ':G' + fim + ')', s: S.totNum }]);
       // folha 2: resumo por turma
       const grupos = new Map();
       ordem.forEach(a => { const t = a.turma || 'Sem turma'; if (!grupos.has(t)) grupos.set(t, []); grupos.get(t).push(a); });
       const l2 = [
         [{ v: 'Resumo por turma', s: S.titulo }],
         [{ v: 'Gerado em ' + agora + '.', s: S.sub }],
-        ['Turma', 'Formandos', 'Já cadastraram', 'Pendentes', '% cadastraram', 'Ingressos solenidade', 'Ingressos baile'].map(v => ({ v, s: S.cab }))
+        ['Turma', 'Formandos', 'Já cadastraram', 'Pendentes', '% cadastraram', 'Ingressos solenidade', 'Ingressos baile', 'Falta mãe/nascimento', 'Convidados sem mãe/nascimento'].map(v => ({ v, s: S.cab }))
       ];
       Array.from(grupos.entries()).forEach(([t, lst], i) => {
         const z = i % 2 === 1, r = l2.length + 1, n = s => z ? s + 1 : s;
         l2.push([{ v: t, s: z ? S.txtZebra : S.txt }, { v: lst.length, s: n(S.num) }, { v: lst.filter(a => a.salvou).length, s: n(S.num) },
           { v: lst.filter(a => !a.salvou).length, s: n(S.num) }, { f: 'IF(B' + r + '=0,0,C' + r + '/B' + r + ')', s: z ? S.pctZebra : S.pct },
-          { v: lst.reduce((k, a) => k + Number(a.sol || 0) + Number(a.vendidos || 0), 0), s: n(S.num) }, { v: lst.reduce((k, a) => k + Number(a.bai || 0), 0), s: n(S.num) }]);
+          { v: lst.reduce((k, a) => k + Number(a.sol || 0) + Number(a.vendidos || 0), 0), s: n(S.num) }, { v: lst.reduce((k, a) => k + Number(a.bai || 0), 0), s: n(S.num) },
+          { v: lst.filter(admTurmaFaltaDados).length, s: n(S.num) }, { v: lst.reduce((k, a) => k + Number(a.faltam || 0), 0), s: n(S.num) }]);
       });
       const f2 = Math.max(4, l2.length), rt = l2.length + 1;
       l2.push([{ v: 'Total', s: S.totTxt }].concat(['B', 'C', 'D'].map(c => ({ f: 'SUM(' + c + '4:' + c + f2 + ')', s: S.totNum })),
-        [{ f: 'IF(B' + rt + '=0,0,C' + rt + '/B' + rt + ')', s: S.totPct }], ['F', 'G'].map(c => ({ f: 'SUM(' + c + '4:' + c + f2 + ')', s: S.totNum }))));
+        [{ f: 'IF(B' + rt + '=0,0,C' + rt + '/B' + rt + ')', s: S.totPct }], ['F', 'G', 'H', 'I'].map(c => ({ f: 'SUM(' + c + '4:' + c + f2 + ')', s: S.totNum }))));
       return XLSX_MINI.gerar([
-        { nome: 'Por formando', larguras: [11, 44, 12, 30, 20, 16], linhas: l1, alturas: { 1: 24, 3: 30 }, mesclar: ['A1:F1', 'A2:F2'], congelar: 3, filtro: 'A3:F' + fim },
-        { nome: 'Resumo por turma', larguras: [14, 12, 16, 12, 15, 20, 16], linhas: l2, alturas: { 1: 24, 3: 30 }, mesclar: ['A1:G1', 'A2:G2'], congelar: 3, filtro: 'A3:G' + f2 }
+        { nome: 'Por formando', larguras: [11, 44, 12, 30, 20, 16, 22], linhas: l1, alturas: { 1: 24, 3: 30 }, mesclar: ['A1:G1', 'A2:G2'], congelar: 3, filtro: 'A3:G' + fim },
+        { nome: 'Resumo por turma', larguras: [14, 12, 16, 12, 15, 20, 16, 20, 22], linhas: l2, alturas: { 1: 24, 3: 30 }, mesclar: ['A1:I1', 'A2:I2'], congelar: 3, filtro: 'A3:I' + f2 }
       ]);
     }
 
@@ -4232,10 +4296,14 @@
       if (t.id === 'btn-adm-turma-atualizar') { loadAdminTurma(); return; }
       const lista = admTurmaFiltra();
       if (t.id === 'btn-adm-turma-copiar') {
-        const pend = lista.filter(a => !a.salvou).sort((x, y) => String(x.nome).localeCompare(String(y.nome), 'pt-BR'));
-        if (!pend.length) { showToast('Ninguém pendente nesta seleção.', 'success'); return; }
-        const txt = admTurmaNomeSel() + ': faltam cadastrar os convidados (' + pend.length + ')\n' + pend.map(a => '- ' + a.nome + ' (camiseta ' + a.camiseta + ')').join('\n');
-        showToast(await admCopiarTexto(txt) ? 'Lista de pendentes copiada (' + pend.length + ').' : 'Não foi possível copiar.', 'success');
+        const ord = (x, y) => String(x.nome).localeCompare(String(y.nome), 'pt-BR');
+        const pend = lista.filter(a => !a.salvou).sort(ord), inc = lista.filter(admTurmaFaltaDados).sort(ord);
+        if (!pend.length && !inc.length) { showToast('Ninguém pendente nesta seleção.', 'success'); return; }
+        const blocos = [];
+        if (inc.length) blocos.push('Falta completar nome da mãe e data de nascimento dos convidados (' + inc.length + '):\n' + inc.map(a => '- ' + a.nome + ' (camiseta ' + a.camiseta + ', ' + a.faltam + (Number(a.faltam) === 1 ? ' convidado' : ' convidados') + ')').join('\n'));
+        if (pend.length) blocos.push('Ainda não cadastraram os convidados (' + pend.length + '):\n' + pend.map(a => '- ' + a.nome + ' (camiseta ' + a.camiseta + ')').join('\n'));
+        const txt = admTurmaNomeSel() + '\n\n' + blocos.join('\n\n');
+        showToast(await admCopiarTexto(txt) ? 'Lista de pendentes copiada (' + (pend.length + inc.length) + ').' : 'Não foi possível copiar.', 'success');
         return;
       }
       if (t.id === 'btn-adm-turma-csv') {
@@ -4300,7 +4368,8 @@
           statCard('Atendimento Especial', (r.atendimentos || []).length, '#e5c866') +
           statCard('Convidados de convites vendidos', adminConvData.filter(l => l.origem === 'vendido').length, 'var(--pf-gold-dim)') +
           statCard('Vendidos pela comissão', adminConvData.filter(l => l.origem === 'comissao').length, 'var(--pf-gold-dim)') +
-          statCard('Cadastros antigos a regularizar', adminVendas.length, '#e5c866');
+          statCard('Cadastros antigos a regularizar', adminVendas.length, '#e5c866') +
+          statCard('Convidados sem mãe/nascimento', adminConvData.filter(l => !l.nome_mae || !l.nascimento).length, '#e5c866');
         renderAdminConv(); renderAdminVendas(); renderAdminVend2(); admContar();
       } catch (e) {
         tbody.innerHTML = '<p class="adm-vazio" style="color:#d9a3a3">Erro ao carregar os convidados. Tente atualizar.</p>';
@@ -4308,8 +4377,8 @@
     }
     function baixarCsvConvidadosAdmin() {
       if (!adminConvData.length) { showToast('Não há convidados para baixar.', 'error'); return; }
-      const cab = ['Turma', 'Formando responsável', 'Camiseta', 'Tipo', 'Convidado', 'CPF', 'Idade', 'Solenidade', 'Baile', 'Policial federal', 'Convite', 'Comprador', 'Camiseta do comprador', 'Turma do comprador', 'Cadastro antigo a regularizar', 'Atendimento especial', 'Detalhe'];
-      const linhas = adminConvData.map(l => [l.turma ? normalizarTurma(l.turma) : '', l.aluno, l.camiseta, l.tipo === 'crianca' ? 'Criança' : 'Adulto', l.nome, cpfFmt(l.cpf), l.idade, l.solenidade ? 'Sim' : '', l.baile ? 'Sim' : '', l.policial_federal ? 'Sim' : '', origemCsv(l), l.comprador_nome || '', l.comprador_camiseta || '', l.comprador_turma ? normalizarTurma(l.comprador_turma) : '', l.comprou_convite ? 'Sim' : '', l.atendimento_especial ? 'Sim' : '', l.detalhe]);
+      const cab = ['Turma', 'Formando responsável', 'Camiseta', 'Tipo', 'Convidado', 'CPF', 'Nome da mãe', 'Data de nascimento', 'Idade', 'Solenidade', 'Baile', 'Policial federal', 'Convite', 'Comprador', 'Camiseta do comprador', 'Turma do comprador', 'Cadastro antigo a regularizar', 'Atendimento especial', 'Detalhe'];
+      const linhas = adminConvData.map(l => [l.turma ? normalizarTurma(l.turma) : '', l.aluno, l.camiseta, l.tipo === 'crianca' ? 'Criança' : 'Adulto', l.nome, cpfFmt(l.cpf), l.nome_mae || '', nascBr(l.nascimento), l.idade, l.solenidade ? 'Sim' : '', l.baile ? 'Sim' : '', l.policial_federal ? 'Sim' : '', origemCsv(l), l.comprador_nome || '', l.comprador_camiseta || '', l.comprador_turma ? normalizarTurma(l.comprador_turma) : '', l.comprou_convite ? 'Sim' : '', l.atendimento_especial ? 'Sim' : '', l.detalhe]);
       const csv = '\uFEFF' + [cab].concat(linhas).map(r2 => r2.map(cvCsvCelula).join(';')).join('\r\n');
       const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
       const a = document.createElement('a'); a.href = url; a.download = 'convidados-formatura.csv';
