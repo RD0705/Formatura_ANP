@@ -392,6 +392,7 @@
     .cv-linha .cv-c-nasc { grid-column: 2; }
     .cv-linha input.cv-falta { border-color: #d98a8a; background: rgba(217, 138, 138, 0.08); }
     .cv-falta-aviso { margin: 0 0 12px; }
+    .cv-linha .cv-gemeo { grid-column: 1 / -1; margin-top: -2px; }
     .cv-linha .cv-c-pf { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--pf-text-dim, #8e9bb0); }
     .cv-linha .cv-c-pf input { min-height: 0; width: 18px; height: 18px; margin: 0; padding: 0; flex: none; }
     .cv-linha .cv-c-pf label { cursor: pointer; }
@@ -2558,12 +2559,36 @@
     function cvSincroniza(lista, item, campo) {
       if (lista !== 'sol' && lista !== 'bai') return;
       const outra = lista === 'sol' ? 'bai' : 'sol', ch = cvChaveItem(item);
-      if (ch) CV[outra].forEach(o => { if (cvChaveItem(o) === ch) o[campo] = item[campo]; });
+      if (!ch) return;
+      CV[outra].forEach(o => {
+        if (o === item || cvChaveItem(o) !== ch) return;
+        o[campo] = item[campo];
+        const el = document.getElementById('cv-' + outra + '-' + o.k + '-' + campo);
+        if (el && el !== document.activeElement) { el.value = o[campo] || ''; cvMarcaFalta(o, outra); }
+      });
+    }
+    function cvMarcaFalta(it, lista) {
+      const pref = 'cv-' + lista + '-' + it.k, m = document.getElementById(pref + '-mae'), n = document.getElementById(pref + '-nasc');
+      if (!it.id) return;
+      if (m) m.classList.toggle('cv-falta', !maeOk(it.mae));
+      if (n) n.classList.toggle('cv-falta', !nascIso(it.nasc));
+    }
+    // ao completar o CPF de alguém que já está na outra lista, traz nome, mãe e nascimento de lá (e leva o que só existe aqui)
+    function cvPuxaGemeo(lista, item) {
+      const g = cvGemeo(lista, item); if (!g) return;
+      ['nome', 'mae', 'nasc'].forEach(campo => {
+        const aqui = String(item[campo] || '').trim(), la = String(g[campo] || '').trim();
+        if (!aqui && la) {
+          item[campo] = g[campo];
+          const el = document.getElementById('cv-' + lista + '-' + item.k + '-' + campo); if (el) el.value = g[campo];
+        } else if (aqui && !la) cvSincroniza(lista, item, campo);
+      });
+      cvAtualizaFalta();
     }
     // campos de mãe e nascimento de uma linha (convidado próprio ou de convite vendido)
     function cvCamposMaeNasc(row, pref, it, aoMudar, mk) {
       const mae = document.createElement('input');
-      mae.type = 'text'; mae.id = pref + '-mae'; mae.maxLength = 120; mae.placeholder = 'Nome completo da mãe'; mae.autocomplete = 'off'; mae.value = it.mae || '';
+      mae.type = 'text'; mae.setAttribute('list', 'cv-maes'); mae.id = pref + '-mae'; mae.maxLength = 120; mae.placeholder = 'Nome completo da mãe'; mae.autocomplete = 'off'; mae.value = it.mae || '';
       const nasc = document.createElement('input');
       nasc.type = 'text'; nasc.id = pref + '-nasc'; nasc.inputMode = 'numeric'; nasc.autocomplete = 'off'; nasc.placeholder = 'Nasc. dd/mm/aaaa'; nasc.maxLength = 10; nasc.value = it.nasc || '';
       const marca = () => { if (!it.id) return; mae.classList.toggle('cv-falta', !maeOk(it.mae)); nasc.classList.toggle('cv-falta', !nascIso(it.nasc)); };
@@ -2573,7 +2598,16 @@
       row.appendChild(mk('cv-c-mae', mae.id, 'Nome completo da mãe', mae));
       row.appendChild(mk('cv-c-nasc', nasc.id, 'Data de nascimento (dd/mm/aaaa)', nasc));
     }
+    function cvAtualizaMaes() {
+      let dl = document.getElementById('cv-maes');
+      if (!dl) { dl = document.createElement('datalist'); dl.id = 'cv-maes'; document.body.appendChild(dl); }
+      const todos = [].concat(CV.sol, CV.bai, CV.cri, ...(CV.ven || []).map(b => b.itens));
+      const maes = Array.from(new Set(todos.map(it => String(it.mae || '').trim().replace(/\s+/g, ' ')).filter(maeOk)));
+      const atual = Array.from(dl.options).map(o => o.value).join('|');
+      if (atual !== maes.join('|')) { dl.innerHTML = ''; maes.forEach(m => { const o = document.createElement('option'); o.value = m; dl.appendChild(o); }); }
+    }
     function cvAtualizaFalta() {
+      cvAtualizaMaes();
       const todos = [].concat(CV.sol, CV.bai.filter(b => !CV.sol.some(x => cvChaveItem(x) && cvChaveItem(x) === cvChaveItem(b))), CV.cri, ...(CV.ven || []).map(b => b.itens));
       const n = todos.filter(it => it.id && cvFalta(it)).length;
       cvAviso('conv-falta', n ? 'A ANP pediu o nome da mãe e a data de nascimento de cada convidado. Falta completar ' + n + (n === 1 ? ' convidado' : ' convidados') + ' (campos em vermelho). Preencha e clique em "Salvar convidados".' : '', 'erro');
@@ -2587,7 +2621,12 @@
 
     // convites vendidos que saem dos 4 do formando (comissão e policiais federais não contam)
     function cvVendidosConta() { return (CV.ven || []).filter(b => !b.comissao).reduce((n, b) => n + b.itens.filter(x => !x.pf).length, 0); }
-    function cvChaveItem(it) { return it.id || String(it.cpf || '').replace(/\D/g, ''); }
+    function cvChaveItem(it) { const d = String(it.cpf || '').replace(/\D/g, ''); return it.id || (d.length === 11 ? d : ''); }
+    function cvGemeo(lista, item) {
+      if (lista !== 'sol' && lista !== 'bai') return null;
+      const ch = cvChaveItem(item); if (!ch) return null;
+      return CV[lista === 'sol' ? 'bai' : 'sol'].find(o => o !== item && cvChaveItem(o) === ch) || null;
+    }
     function cvConta(lista) { return lista === 'sol' ? CV.sol.filter(x => !x.pf).length : CV[lista].length; }
     function cvLinha(lista, item) {
       const i = CV[lista].indexOf(item);
@@ -2601,14 +2640,14 @@
       };
       const nome = document.createElement('input');
       nome.type = 'text'; nome.id = pref + '-nome'; nome.maxLength = 80; nome.placeholder = lista === 'cri' ? 'Nome da criança' : 'Nome completo'; nome.value = item.nome || ''; nome.autocomplete = 'off';
-      nome.addEventListener('input', () => { item.nome = nome.value; });
+      nome.addEventListener('input', () => { item.nome = nome.value; cvSincroniza(lista, item, 'nome'); });
       row.appendChild(mk('cv-c-nome', nome.id, lista === 'cri' ? 'Nome da criança' : 'Nome completo', nome));
       const cpf = document.createElement('input');
       cpf.type = 'text'; cpf.id = pref + '-cpf'; cpf.inputMode = 'numeric'; cpf.autocomplete = 'off'; cpf.placeholder = '000.000.000-00';
       if (item.id) { cpf.value = item.masc; cpf.readOnly = true; cpf.setAttribute('aria-readonly', 'true'); }
       else {
         cpf.value = cpfMascara(item.cpf);
-        cpf.addEventListener('input', () => { cpf.value = cpfMascara(cpf.value); item.cpf = cpf.value; });
+        cpf.addEventListener('input', () => { cpf.value = cpfMascara(cpf.value); item.cpf = cpf.value; if (cvChaveItem(item)) cvPuxaGemeo(lista, item); });
       }
       row.appendChild(mk('cv-c-cpf', cpf.id, 'CPF', cpf));
       const rm = document.createElement('button');
@@ -2617,6 +2656,11 @@
       rm.addEventListener('click', () => { CV[lista].splice(CV[lista].indexOf(item), 1); cvDesenhar(); });
       row.appendChild(rm);
       cvCamposMaeNasc(row, pref, item, campo => { cvSincroniza(lista, item, campo); cvAtualizaFalta(); }, mk);
+      if (cvGemeo(lista, item)) {
+        const h = document.createElement('small'); h.className = 'hint-small cv-gemeo';
+        h.textContent = lista === 'bai' ? 'Mesmo convidado da solenidade: o que você preencher aqui ou lá vale para os dois.' : 'Também vai ao baile: o que você preencher aqui vale para os dois.';
+        row.appendChild(h);
+      }
       if (lista !== 'cri') {
         const pfw = document.createElement('div'); pfw.className = 'cv-c-pf';
         const pf = document.createElement('input');
