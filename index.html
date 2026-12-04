@@ -4118,7 +4118,7 @@
         const nPf = g.itens.filter(l => l.policial_federal).length;
         const falta = '<span class="badge-nao">Falta</span>';
         const nFalta = g.itens.filter(l => !l.nome_mae || !l.nascimento).length;
-        const linhas = g.itens.map(l => '<tr><td>' + escXml(l.nome) + '</td><td>' + escXml(cpfFmt(l.cpf)) + '</td><td>' + (l.nome_mae ? escXml(l.nome_mae) : falta) + '</td><td>' + (l.nascimento ? escXml(nascBr(l.nascimento)) : falta) + '</td><td>' + (l.tipo === 'crianca' ? 'Criança (' + escXml(String(l.idade)) + ' anos)' : 'Adulto') + '</td><td>' + (l.solenidade ? '<span class="badge-sim">Sim</span>' : '<span class="badge-nao">—</span>') + '</td><td>' + (l.baile ? '<span class="badge-sim">Sim</span>' : '<span class="badge-nao">—</span>') + '</td><td>' + (l.policial_federal ? '<span class="badge-sim">Sim</span>' : '<span class="badge-nao">—</span>') + '</td><td>' + (l.tipo === 'crianca' ? '—' : (l.origem === 'proprio' || !l.origem) ? 'Próprio' : (l.origem === 'comissao' ? 'Comissão → ' : 'Vendido → ') + escXml((l.comprador_nome || '') + ' (camiseta ' + (l.comprador_camiseta || '') + ')')) + '</td></tr>').join('');
+        const linhas = g.itens.map(l => '<tr><td>' + escXml(l.nome) + (l.observacao ? '<br><span class="adm-chip aviso">' + escXml(l.observacao) + '</span>' : '') + '</td><td>' + escXml(cpfFmt(l.cpf)) + '</td><td>' + (l.nome_mae ? escXml(l.nome_mae) : falta) + '</td><td>' + (l.nascimento ? escXml(nascBr(l.nascimento)) : falta) + '</td><td>' + (l.tipo === 'crianca' ? 'Criança (' + escXml(String(l.idade)) + ' anos)' : 'Adulto') + '</td><td>' + (l.solenidade ? '<span class="badge-sim">Sim</span>' : '<span class="badge-nao">—</span>') + '</td><td>' + (l.baile ? '<span class="badge-sim">Sim</span>' : '<span class="badge-nao">—</span>') + '</td><td>' + (l.policial_federal ? '<span class="badge-sim">Sim</span>' : '<span class="badge-nao">—</span>') + '</td><td>' + (l.tipo === 'crianca' ? '—' : (l.origem === 'proprio' || !l.origem) ? 'Próprio' : (l.origem === 'comissao' ? 'Comissão → ' : 'Vendido → ') + escXml((l.comprador_nome || '') + ' (camiseta ' + (l.comprador_camiseta || '') + ')')) + '</td></tr>').join('');
         return '<details class="adm-grupo"' + (q ? ' open' : '') + '><summary><span class="adm-seta" aria-hidden="true"></span>' +
           '<span class="adm-g-nome">' + escXml(g.aluno) + '</span><span class="adm-g-meta">Turma ' + escXml(g.turma ? normalizarTurma(g.turma) : '—') + ' · Camiseta ' + escXml(g.camiseta) + '</span>' +
           '<span class="adm-chips"><span class="adm-chip ouro">' + n + (n === 1 ? ' convidado' : ' convidados') + '</span>' +
@@ -4447,8 +4447,8 @@
       const ord = linhas.slice().sort((a, b) => turmaDe(a.turma).localeCompare(turmaDe(b.turma)) || String(a.aluno || '').localeCompare(String(b.aluno || ''), 'pt-BR') ||
         String(a.tipo).localeCompare(String(b.tipo)) || String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'));
       const cab = ['Turma', 'Formando responsável', 'Camiseta', 'Convidado', 'CPF', 'Nome da mãe', 'Data de nascimento', 'Tipo', 'Solenidade', 'Baile', 'Policial federal',
-        'Convite', 'Comprador', 'Camiseta do comprador', 'Turma do comprador', 'Atendimento especial', 'Detalhe do atendimento', 'Cadastro antigo a regularizar'];
-      const ult = 'R';
+        'Convite', 'Comprador', 'Camiseta do comprador', 'Turma do comprador', 'Atendimento especial', 'Detalhe do atendimento', 'Cadastro antigo a regularizar', 'Observação'];
+      const ult = 'S';
       const l1 = [
         [{ v: 'Lista de convidados · LXIII CFP', s: S.titulo }],
         [{ v: 'Gerado em ' + agora + ' · ' + ord.length + ' convidados. Use as setas do cabeçalho para filtrar por turma, solenidade, baile ou dados faltando; o total no fim acompanha o filtro.', s: S.sub }],
@@ -4463,7 +4463,8 @@
           { v: l.tipo === 'crianca' ? 'Criança' + (l.idade !== null && l.idade !== undefined && l.idade !== '' ? ' (' + l.idade + ' anos)' : '') : 'Adulto', s: c },
           sim(l.solenidade), sim(l.baile), sim(l.policial_federal),
           { v: comp, s: c }, { v: l.comprador_nome || '', s: t }, { v: String(l.comprador_camiseta || ''), s: c }, { v: l.comprador_turma ? normalizarTurma(l.comprador_turma) : '', s: c },
-          l.atendimento_especial ? { v: 'Sim', s: S.aviso } : sim(false), { v: l.atendimento_especial ? (l.detalhe || '') : '', s: t }, sim(l.comprou_convite)
+          l.atendimento_especial ? { v: 'Sim', s: S.aviso } : sim(false), { v: l.atendimento_especial ? (l.detalhe || '') : '', s: t }, sim(l.comprou_convite),
+          l.observacao ? { v: l.observacao, s: S.aviso } : { v: '', s: t }
         ]);
       });
       const ini = 4, fim = Math.max(ini, l1.length);
@@ -4471,7 +4472,7 @@
         .concat(['', '', ''].map(() => ({ v: '', s: S.totTxt })), [{ v: '', s: S.totTxt }],
           [{ f: 'SUMPRODUCT(SUBTOTAL(103,OFFSET(I' + ini + ',ROW(I' + ini + ':I' + fim + ')-ROW(I' + ini + '),0)),--(I' + ini + ':I' + fim + '="Sim"))', s: S.totNum },
            { f: 'SUMPRODUCT(SUBTOTAL(103,OFFSET(J' + ini + ',ROW(J' + ini + ':J' + fim + ')-ROW(J' + ini + '),0)),--(J' + ini + ':J' + fim + '="Sim"))', s: S.totNum }],
-          Array.from({ length: 8 }, () => ({ v: '', s: S.totTxt }))));
+          Array.from({ length: 9 }, () => ({ v: '', s: S.totTxt }))));
       // resumo por turma
       const grupos = new Map();
       ord.forEach(l => { const t = turmaDe(l.turma); if (!grupos.has(t)) grupos.set(t, []); grupos.get(t).push(l); });
@@ -4489,7 +4490,7 @@
       const f2 = Math.max(4, l2.length);
       l2.push([{ v: 'Total', s: S.totTxt }].concat(['B', 'C', 'D', 'E', 'F', 'G', 'H'].map(c => ({ f: 'SUM(' + c + '4:' + c + f2 + ')', s: S.totNum }))));
       const folhas = [
-        { nome: 'Convidados', larguras: [10, 34, 11, 34, 16, 34, 14, 15, 12, 10, 12, 20, 30, 13, 12, 14, 34, 16], linhas: l1, alturas: { 1: 24, 3: 32 },
+        { nome: 'Convidados', larguras: [10, 34, 11, 34, 16, 34, 14, 15, 12, 10, 12, 20, 30, 13, 12, 14, 34, 16, 30], linhas: l1, alturas: { 1: 24, 3: 32 },
           mesclar: ['A1:' + ult + '1', 'A2:' + ult + '2'], congelar: 3, filtro: 'A3:' + ult + fim },
         { nome: 'Resumo por turma', larguras: [12, 12, 13, 13, 10, 11, 17, 19], linhas: l2, alturas: { 1: 24, 3: 32 }, mesclar: ['A1:H1', 'A2:H2'], congelar: 3, filtro: 'A3:H' + f2 }
       ];
