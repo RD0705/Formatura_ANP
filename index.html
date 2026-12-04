@@ -2879,7 +2879,7 @@
         const mapa = {};
         (r.convidados || []).forEach(c => {
           const mn = { mae: c.nome_mae || '', nasc: nascBr(c.nascimento) };
-          if (c.tipo === 'crianca') { cvNovo('cri', Object.assign({ id: c.id, nome: c.nome, masc: c.cpf_mascarado, idade: c.idade }, mn)); return; }
+          if (c.tipo === 'crianca') { cvNovo('cri', Object.assign({ id: c.id, nome: c.nome, masc: c.cpf_mascarado, idade: c.idade, excecao: !!c.excecao }, mn)); return; }
           const base = Object.assign({ id: c.id, nome: c.nome, masc: c.cpf_mascarado, pf: !!c.pf }, mn);
           if (c.solenidade) cvNovo('sol', base);
           if (c.baile) cvNovo('bai', base);
@@ -2966,7 +2966,7 @@
         if (!maeOk(it.mae)) { erro = [pref + '-mae', ERROS_CV.mae_invalida]; return; }
         const nIso = nascIso(it.nasc);
         if (!nIso) { erro = [pref + '-nasc', ERROS_CV.nascimento_invalido]; return; }
-        if (idadeDe(nIso) > 12) { erro = [pref + '-nasc', 'Crianças só até 12 anos. Cadastre como convidado comum.']; return; }
+        if (idadeDe(nIso) > 12 && !it.excecao) { erro = [pref + '-nasc', 'Crianças só até 12 anos. Cadastre como convidado comum.']; return; }
         const chave = it.id || digitos;
         if (cpfsCri[chave] || porChave[chave]) { erro = [pref + '-cpf', 'O mesmo CPF aparece mais de uma vez.']; return; }
         cpfsCri[chave] = true;
